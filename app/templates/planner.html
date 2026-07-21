@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+
+{% block title %}AI Trip Planner - Bharat Tourism AI{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+    <div class="row">
+        <!-- Planner Form Column (Left or Top) -->
+        <div class="col-lg-4 mb-4">
+            <div class="card glass-panel border-glass p-4 sticky-top" style="top: 100px; z-index: 10;">
+                <h3 class="fw-bold text-white mb-4 d-flex align-items-center">
+                    <i class="bi bi-magic text-warning me-2 fs-2"></i>
+                    <span>AI Trip Builder</span>
+                </h3>
+                
+                <form method="POST" action="{{ url_for('main.trip_planner') }}">
+                    <div class="mb-3">
+                        <label for="city-input" class="form-label text-muted small fw-bold">Destination City</label>
+                        <input type="text" class="form-control" id="city-input" name="city" placeholder="e.g. Jaipur, Agra, Munnar" value="{{ form_data.city if form_data else '' }}" required>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label for="budget-input" class="form-label text-muted small fw-bold">Budget (₹)</label>
+                            <input type="number" class="form-control" id="budget-input" name="budget" placeholder="e.g. 15000" value="{{ form_data.budget if form_data else '' }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="days-input" class="form-label text-muted small fw-bold">Duration (Days)</label>
+                            <input type="number" class="form-control" id="days-input" name="days" placeholder="e.g. 3" min="1" max="10" value="{{ form_data.days if form_data else '' }}" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="group-type" class="form-label text-muted small fw-bold">Travel Group Type</label>
+                        <select class="form-select" id="group-type" name="group_type">
+                            <option value="Solo" {% if form_data and form_data.group_type == 'Solo' %}selected{% endif %}>Solo Traveler</option>
+                            <option value="Couple" {% if form_data and form_data.group_type == 'Couple' %}selected{% endif %}>Couple</option>
+                            <option value="Family" {% if form_data and form_data.group_type == 'Family' %}selected{% endif %}>Family</option>
+                            <option value="Friends" {% if form_data and form_data.group_type == 'Friends' %}selected{% endif %}>Group of Friends</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label text-muted small fw-bold d-block">Areas of Interest</label>
+                        <div class="row g-2">
+                            {% for interest in ['Heritage', 'Nature', 'Religious', 'Beach', 'Wildlife', 'Adventure'] %}
+                            <div class="col-6">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="interests" value="{{ interest }}" id="interest-{{ interest }}"
+                                           {% if form_data and interest in form_data.interests %}checked{% elif not form_data and interest == 'Heritage' %}checked{% endif %}>
+                                    <label class="form-check-label text-white small" for="interest-{{ interest }}">{{ interest }}</label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary-gradient w-100 py-3" onclick="showLoader()">
+                        <i class="bi bi-cpu-fill me-1"></i> Trigger Agentic Planner
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Planner Output Column (Right or Bottom) -->
+        <div class="col-lg-8">
+            <!-- Loading Indicator -->
+            <div id="planner-loader" class="d-none text-center py-5 glass-panel border-glass rounded-4 mb-4">
+                <div class="spinner-border text-warning" role="status" style="width: 3rem; height: 3rem;"></div>
+                <h4 class="text-white fw-bold mt-4">Orchestrating AI Agents...</h4>
+                <p class="text-muted max-w-md mx-auto">
+                    Destination Research Agent is gathering spots, Budget Planner is adjusting costs, Itinerary Sequencer is mapping days, and Travel Advisor is compiling tips.
+                </p>
+                <div class="d-flex justify-content-center gap-3 mt-4 text-start font-monospace small">
+                    <div class="text-muted"><i class="bi bi-arrow-right-short text-warning"></i> Researching...</div>
+                    <div class="text-muted"><i class="bi bi-clock"></i> Budgeting...</div>
+                    <div class="text-muted"><i class="bi bi-clock"></i> Sequencing...</div>
+                </div>
+            </div>
+
+            {% if itinerary %}
+                <!-- Agent Run Logs -->
+                <div class="card glass-panel border-glass p-4 mb-4">
+                    <h5 class="text-white fw-bold mb-3 d-flex align-items-center">
+                        <i class="bi bi-terminal-fill text-info me-2"></i>
+                        <span>Agentic Execution Logs</span>
+                    </h5>
+                    <div class="row g-3">
+                        {% for log in agent_logs %}
+                        <div class="col-md-6">
+                            <div class="card agent-step-card border-glass p-3 h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <div class="fw-bold text-white small"><i class="bi bi-cpu text-warning me-1"></i>{{ log.agent }}</div>
+                                    <span class="badge bg-success-subtle text-success small py-1 px-2">Completed</span>
+                                </div>
+                                <div class="text-muted small font-monospace">{{ log.log }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Itinerary Output Panel -->
+                <div class="card glass-panel border-glass p-4 mb-4">
+                    <div class="d-flex justify-content-between align-items-start border-bottom border-glass pb-3 mb-4">
+                        <div>
+                            <span class="badge bg-warning text-dark mb-1">Generated Plan</span>
+                            <h2 class="text-white fw-bold mb-0">Trip to {{ itinerary.destination }}</h2>
+                            <p class="text-muted mb-0">{{ itinerary.days_count }} Days | Group: {{ itinerary.group_type }}</p>
+                        </div>
+                        <div class="text-end">
+                            <div class="text-muted small">Estimated Budget</div>
+                            <h3 class="text-warning fw-bold mb-0">₹{{ itinerary.budget_plan.total }}</h3>
+                        </div>
+                    </div>
+
+                    <!-- Destination Research Summary -->
+                    <div class="mb-4">
+                        <h4 class="text-white fw-bold mb-3"><i class="bi bi-file-earmark-text text-warning me-2"></i>Destination Highlights</h4>
+                        <div class="p-3 rounded-3 bg-dark border border-glass text-muted small lh-lg">
+                            {{ itinerary.research|safe|replace('\n', '<br>') }}
+                        </div>
+                    </div>
+
+                    <!-- Budget Allocation Visual -->
+                    <div class="mb-5">
+                        <h4 class="text-white fw-bold mb-3"><i class="bi bi-pie-chart text-info me-2"></i>Expenses breakdown</h4>
+                        <div class="row g-3">
+                            {% for category, amount in itinerary.budget_plan.allocation.items() %}
+                                <div class="col-md-6">
+                                    <div class="p-3 rounded-3 bg-dark border border-glass">
+                                        <div class="d-flex justify-content-between text-white mb-2 small">
+                                            <span class="fw-bold">{{ category }}</span>
+                                            <span class="font-monospace text-warning">₹{{ amount }}</span>
+                                        </div>
+                                        <div class="progress bg-secondary" style="height: 8px;">
+                                            <div class="progress-bar bg-warning" role="progressbar" style="width: {{ (amount|float / itinerary.budget_plan.total|float * 100)|round|int }}%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Day-Wise Details -->
+                    <div class="mb-4">
+                        <h4 class="text-white fw-bold mb-3"><i class="bi bi-calendar-event text-warning me-2"></i>Day-Wise Itinerary</h4>
+                        
+                        <div class="accordion border-glass" id="itineraryAccordion">
+                            {% for d in itinerary.days %}
+                            <div class="accordion-item bg-dark border border-glass mb-2 rounded-3 overflow-hidden">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button bg-transparent text-white fw-bold {% if not loop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#day-collapse-{{ d.day }}">
+                                        <span class="text-warning me-2">Day {{ d.day }}</span> - {{ d.theme }}
+                                    </button>
+                                </h2>
+                                <div id="day-collapse-{{ d.day }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" data-bs-parent="#itineraryAccordion">
+                                    <div class="accordion-body text-muted">
+                                        <div class="timeline ps-3 border-start border-glass ms-2">
+                                            {% for act in d.activities %}
+                                            <div class="mb-3 position-relative">
+                                                <div class="position-absolute bg-warning rounded-circle" style="width: 10px; height: 10px; left: -21px; top: 7px;"></div>
+                                                <div class="text-white small fw-bold">{{ act.time }}</div>
+                                                <div class="small">{{ act.activity }}</div>
+                                            </div>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Travel Advisor Advice -->
+                    <div class="mb-0">
+                        <h4 class="text-white fw-bold mb-3"><i class="bi bi-shield-check text-success me-2"></i>Travel Tips & Guidelines</h4>
+                        <div class="p-3 rounded-3 bg-dark border border-glass text-muted">
+                            <ul class="mb-0 ps-3 lh-lg small">
+                                {% for tip in itinerary.advice %}
+                                    <li class="mb-2"><strong class="text-white">Tip:</strong> {{ tip }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            {% elif form_data is not defined %}
+                <!-- Empty Placeholder -->
+                <div class="text-center py-5 glass-panel border-glass text-muted rounded-4">
+                    <i class="bi bi-magic display-3 mb-3 text-warning"></i>
+                    <h4>Input your destination parameters on the left to generate a trip.</h4>
+                    <p>Our agentic architecture will orchestrate and research, budget, sequence, and advise you in seconds.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function showLoader() {
+        // Toggle view
+        const loader = document.getElementById('planner-loader');
+        if (loader) {
+            loader.classList.remove('d-none');
+        }
+        
+        // Hide previous output cards if any
+        const logsCard = document.querySelector('.agent-logs');
+        if (logsCard) logsCard.classList.add('d-none');
+        
+        const itineraryCard = document.querySelector('.itinerary-output');
+        if (itineraryCard) itineraryCard.classList.add('d-none');
+    }
+</script>
+{% endblock %}

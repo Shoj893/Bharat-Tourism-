@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}RAG Tourism Assistant - Bharat Tourism AI{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10 col-xl-8">
+            <div class="card glass-panel border-glass shadow-lg">
+                <!-- Chat Header -->
+                <div class="card-header bg-transparent border-glass py-3 d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-chat-square-dots-fill text-warning fs-3 me-3"></i>
+                        <div>
+                            <h5 class="text-white fw-bold mb-0">Tourism RAG Assistant</h5>
+                            <span class="small text-muted font-monospace"><i class="bi bi-circle-fill text-success small me-1"></i> LangChain + FAISS Vector Store</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-light border-glass" onclick="clearChat()"><i class="bi bi-trash-fill"></i> Clear</button>
+                </div>
+                
+                <!-- Chat Messages Body -->
+                <div class="card-body chat-container d-flex flex-column p-4" id="chat-box">
+                    <!-- Greeting Message -->
+                    <div class="chat-bubble-ai d-flex flex-column">
+                        <div class="fw-bold mb-1 text-warning"><i class="bi bi-robot me-1"></i> Bharat Travel Assistant</div>
+                        <p class="mb-0">Namaste! Welcome to Bharat Tourism AI Chatbot. I have indexed our complete national tourist database. Ask me anything about attractions, timings, ticket prices, and weather profiles!</p>
+                        <hr class="border-glass my-2">
+                        <div class="small text-muted">Try asking:</div>
+                        <div class="d-flex flex-wrap gap-2 mt-1">
+                            <button class="btn btn-xs btn-outline-light text-muted border-glass py-1 px-2 rounded-pill small-btn" onclick="sendSuggestion('Which places are open in Delhi right now?')">"Places in Delhi?"</button>
+                            <button class="btn btn-xs btn-outline-light text-muted border-glass py-1 px-2 rounded-pill small-btn" onclick="sendSuggestion('Best places in Agra under ₹500?')">"Agra under ₹500?"</button>
+                            <button class="btn btn-xs btn-outline-light text-muted border-glass py-1 px-2 rounded-pill small-btn" onclick="sendSuggestion('What should I visit during monsoon?')">"Monsoon destinations?"</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Input Footer -->
+                <div class="card-footer bg-transparent border-glass p-3">
+                    <form id="chat-form" class="input-group">
+                        <input type="text" class="form-control py-3" id="user-input" placeholder="Type your travel query here..." required autocomplete="off">
+                        <button class="btn btn-primary-gradient px-4" type="submit" id="send-btn">
+                            <span id="btn-text">Send</span>
+                            <span id="btn-spinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chatBox = document.getElementById('chat-box');
+    const chatForm = document.getElementById('chat-form');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const btnText = document.getElementById('btn-text');
+    const btnSpinner = document.getElementById('btn-spinner');
+
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = userInput.value.trim();
+        if (!message) return;
+
+        appendMessage('user', message);
+        userInput.value = '';
+        
+        // Show Loading State
+        setLoading(true);
+
+        try {
+            const response = await fetch("{{ url_for('main.chat_message') }}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ message: message })
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                appendMessage('ai', data.response, data.sources);
+            } else {
+                appendMessage('ai', "Error: " + (data.error || "Failed to contact chatbot."));
+            }
+        } catch (err) {
+            appendMessage('ai', "Failed to connect to backend server.");
+        } finally {
+            setLoading(false);
+        }
+    });
+
+    function sendSuggestion(text) {
+        userInput.value = text;
+        chatForm.dispatchEvent(new Event('submit'));
+    }
+
+    function setLoading(isLoading) {
+        if (isLoading) {
+            sendBtn.disabled = true;
+            btnText.textContent = 'Analyzing...';
+            btnSpinner.classList.remove('d-none');
+        } else {
+            sendBtn.disabled = false;
+            btnText.textContent = 'Send';
+            btnSpinner.classList.add('d-none');
+        }
+    }
+
+    function appendMessage(sender, text, sources = []) {
+        const msgDiv = document.createElement('div');
+        
+        if (sender === 'user') {
+            msgDiv.className = 'chat-bubble-user align-self-end';
+            msgDiv.innerHTML = `<div class="fw-bold mb-1"><i class="bi bi-person-fill me-1"></i> You</div><p class="mb-0">${escapeHTML(text)}</p>`;
+        } else {
+            msgDiv.className = 'chat-bubble-ai align-self-start';
+            let sourcesHTML = '';
+            if (sources && sources.length > 0) {
+                sourcesHTML = `<hr class="border-glass my-2"><div class="small text-muted mb-1"><i class="bi bi-journal-text me-1"></i> Sources:</div><div class="d-flex flex-wrap gap-1">`;
+                sources.forEach(src => {
+                    sourcesHTML += `<span class="badge bg-secondary text-white small">${escapeHTML(src)}</span>`;
+                });
+                sourcesHTML += `</div>`;
+            }
+            // Formatted markdown text
+            let formattedText = escapeHTML(text).replace(/\n/g, '<br>');
+            // Bold markers formatting
+            formattedText = formattedText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            
+            msgDiv.innerHTML = `<div class="fw-bold mb-1 text-warning"><i class="bi bi-robot me-1"></i> Bharat Travel Assistant</div><p class="mb-0">${formattedText}</p>${sourcesHTML}`;
+        }
+        
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function clearChat() {
+        chatBox.innerHTML = `
+            <div class="chat-bubble-ai d-flex flex-column">
+                <div class="fw-bold mb-1 text-warning"><i class="bi bi-robot me-1"></i> Bharat Travel Assistant</div>
+                <p class="mb-0">Namaste! Welcome back. I have cleared our conversation logs. Ask me anything about Indian tourism!</p>
+            </div>
+        `;
+    }
+
+    function escapeHTML(str) {
+        return str.replace(/[&<>'"]/g, 
+            tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag] || tag)
+        );
+    }
+</script>
+
+<style>
+    .small-btn {
+        font-size: 0.75rem;
+        border-color: rgba(255,255,255,0.05);
+    }
+    .small-btn:hover {
+        background: rgba(249, 115, 22, 0.2);
+        border-color: #f97316;
+        color: white !important;
+    }
+</style>
+{% endblock %}

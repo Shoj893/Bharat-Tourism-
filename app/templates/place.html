@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}{{ place.name }} - Bharat Tourism AI{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+    <!-- Breadcrumbs -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}" class="text-warning text-decoration-none">Home</a></li>
+            <li class="breadcrumb-item active text-white" aria-current="page">{{ place.name }}</li>
+        </ol>
+    </nav>
+
+    <!-- Header Section -->
+    <div class="row align-items-center mb-5">
+        <div class="col-md-7">
+            <span class="badge badge-category mb-2 px-3 py-2 fs-6">{{ place.category }}</span>
+            <h1 class="display-4 fw-bold text-white mb-2">{{ place.name }}</h1>
+            <p class="lead text-muted"><i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ place.city.name }}, {{ place.city.state.name }}</p>
+            <div class="d-flex align-items-center gap-3 mt-3">
+                <span class="badge bg-warning text-dark fs-5 py-2 px-3"><i class="bi bi-star-fill me-1"></i>{{ place.rating }}</span>
+                <span class="text-muted"><i class="bi bi-chat-left-text me-1"></i>{{ sentiment_summary.total }} Reviews</span>
+            </div>
+        </div>
+        <div class="col-md-5 mt-4 mt-md-0">
+            {% if place.image_url %}
+                <img src="{{ place.image_url }}" class="img-fluid rounded-4 shadow-lg border border-glass w-100" style="max-height: 280px; object-fit: cover;" alt="{{ place.name }}">
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Main Content Grid -->
+    <div class="row">
+        <!-- Left Column: Details & Reviews -->
+        <div class="col-lg-8">
+            <!-- Details Tabs -->
+            <div class="card glass-panel border-glass p-4 mb-4">
+                <ul class="nav nav-tabs border-glass mb-3" id="placeTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active text-warning border-0 bg-transparent fw-bold" id="desc-tab" data-bs-toggle="tab" data-bs-target="#desc" type="button" role="tab">Overview</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link text-white border-0 bg-transparent fw-bold" id="hist-tab" data-bs-toggle="tab" data-bs-target="#hist" type="button" role="tab">History & Heritage</button>
+                    </li>
+                </ul>
+                <div class="tab-content" id="placeTabContent">
+                    <div class="tab-pane fade show active text-muted" id="desc" role="tabpanel">
+                        <p class="fs-5 lh-base">{{ place.description }}</p>
+                        <div class="row mt-4 g-3">
+                            <div class="col-sm-6">
+                                <div class="p-3 rounded-3 bg-dark border border-glass d-flex align-items-center">
+                                    <i class="bi bi-clock-fill text-warning fs-3 me-3"></i>
+                                    <div>
+                                        <div class="text-white small fw-bold">Timings</div>
+                                        <div class="text-muted small">{{ place.timings or 'Not Specified' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-sm-6">
+                                <div class="p-3 rounded-3 bg-dark border border-glass d-flex align-items-center">
+                                    <i class="bi bi-ticket-perforated-fill text-info fs-3 me-3"></i>
+                                    <div>
+                                        <div class="text-white small fw-bold">Ticket Price</div>
+                                        <div class="text-muted small">₹{{ place.entry_fee|int if place.entry_fee > 0 else 'Free Entry' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade text-muted" id="hist" role="tabpanel">
+                        <p class="fs-5 lh-base">{{ place.history or 'History details are being compiled by our heritage research agents.' }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Review Section -->
+            <div class="card glass-panel border-glass p-4 mb-4">
+                <h3 class="fw-bold text-white mb-4"><i class="bi bi-pencil-square text-warning me-2"></i>Reviews & Sentiment</h3>
+                
+                {% if current_user.is_authenticated %}
+                    <form method="POST" action="{{ url_for('main.place_detail', place_id=place.id) }}" class="mb-5 p-3 rounded-3 bg-dark border border-glass">
+                        <h5 class="text-white mb-3">Write a Review</h5>
+                        <div class="mb-3">
+                            <label for="rating-select" class="form-label text-muted small">Your Rating</label>
+                            <select class="form-select w-auto" id="rating-select" name="rating" required>
+                                <option value="5">5 Stars ★★★★★</option>
+                                <option value="4">4 Stars ★★★★☆</option>
+                                <option value="3">3 Stars ★★★☆☆</option>
+                                <option value="2">2 Stars ★★☆☆☆</option>
+                                <option value="1">1 Star ★☆☆☆☆</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="review-content" class="form-label text-muted small">Review Comments</label>
+                            <textarea class="form-control" id="review-content" name="content" rows="4" placeholder="Share your experience here... (Sentiment analyzer classifies text on submission)" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary-gradient px-4"><i class="bi bi-send-fill me-1"></i> Submit Review</button>
+                    </form>
+                {% else %}
+                    <div class="alert alert-info border-glass bg-dark text-white p-3 text-center mb-4 rounded-3">
+                        <i class="bi bi-info-circle me-1 text-warning"></i>
+                        Please <a href="{{ url_for('auth.login') }}" class="text-warning fw-bold text-decoration-none">Login</a> to write a review.
+                    </div>
+                {% endif %}
+
+                <!-- Reviews Feed -->
+                <div class="reviews-feed">
+                    <h5 class="text-white mb-3">Visitor Reviews ({{ reviews|length }})</h5>
+                    {% if reviews %}
+                        {% for review in reviews %}
+                            <div class="p-3 mb-3 rounded-3 bg-dark border border-glass">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="fw-bold text-warning">{{ review.user.username }}</div>
+                                    <span class="badge bg-secondary"><i class="bi bi-star-fill text-warning me-1"></i>{{ review.rating }}</span>
+                                </div>
+                                <p class="text-muted mb-2">{{ review.content }}</p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="small text-muted">{{ review.created_at.strftime('%d %b %Y') }}</span>
+                                    <div>
+                                        <span class="badge {% if review.sentiment == 'Positive' %}bg-success{% elif review.sentiment == 'Neutral' %}bg-secondary{% else %}bg-danger{% endif %} me-1">
+                                            {{ review.sentiment }}
+                                        </span>
+                                        <span class="small text-muted font-monospace">Score: {{ review.sentiment_score }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted text-center py-3">No reviews yet. Be the first to share your thoughts!</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Sidebar Analytics -->
+        <div class="col-lg-4">
+            <!-- Crowd Prediction -->
+            <div class="card glass-panel border-glass p-4 mb-4 text-center">
+                <i class="bi bi-people-fill text-info fs-1 mb-2"></i>
+                <h4 class="text-white fw-bold mb-2">Crowd Prediction</h4>
+                <div class="p-3 rounded-3 bg-dark border border-glass my-3">
+                    <div class="text-muted small mb-1">Estimated Crowd Level for today:</div>
+                    <div class="fw-bold fs-4 {% if predicted_crowd == 'Low' %}text-success{% elif predicted_crowd == 'Medium' %}text-warning{% else %}text-danger{% endif %}">
+                        {{ predicted_crowd }}
+                    </div>
+                    <div class="text-muted small mt-2">Predicted for {{ current_day }}, {{ current_month }}</div>
+                </div>
+                <p class="small text-muted mb-0">Calculated by our Scikit-Learn Random Forest classification pipeline.</p>
+            </div>
+
+            <!-- Weather Profile -->
+            <div class="card glass-panel border-glass p-4 mb-4">
+                <h4 class="text-white fw-bold mb-3 text-center"><i class="bi bi-cloud-sun text-warning me-2"></i>Weather Profile</h4>
+                <div class="table-responsive">
+                    <table class="table table-dark table-borderless align-middle mb-0">
+                        <thead>
+                            <tr class="text-muted small">
+                                <th>Season</th>
+                                <th>Temp (°C)</th>
+                                <th>Rainfall</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for w in weather %}
+                            <tr class="border-bottom border-glass text-white">
+                                <td class="fw-bold text-muted">{{ w.season }}</td>
+                                <td>{{ w.temp_avg }}°C</td>
+                                <td>{{ w.rainfall|int }} mm</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Sentiment Metrics -->
+            <div class="card glass-panel border-glass p-4 mb-4 text-center">
+                <i class="bi bi-bar-chart-fill text-accent fs-1 mb-2" style="color:#a855f7;"></i>
+                <h4 class="text-white fw-bold mb-3">Sentiment Insights</h4>
+                
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <div class="p-2 rounded bg-dark border border-glass text-success">
+                            <div class="fw-bold fs-5">{{ sentiment_summary.positive }}</div>
+                            <div class="small text-muted">Pos</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded bg-dark border border-glass text-secondary">
+                            <div class="fw-bold fs-5">{{ sentiment_summary.neutral }}</div>
+                            <div class="small text-muted">Neu</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded bg-dark border border-glass text-danger">
+                            <div class="fw-bold fs-5">{{ sentiment_summary.negative }}</div>
+                            <div class="small text-muted">Neg</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="p-2 rounded-3 bg-dark border border-glass text-white font-monospace mb-2 small">
+                    Avg Sentiment: {{ sentiment_summary.avg_score|round(2) }}
+                </div>
+                <p class="small text-muted mb-0">Reviews evaluated via a custom Deep Learning model built in PyTorch.</p>
+            </div>
+
+            <!-- Recommendations -->
+            <div class="card glass-panel border-glass p-4 mb-4">
+                <h4 class="text-white fw-bold mb-3"><i class="bi bi-compass-fill text-warning me-2"></i>Similar Attractions</h4>
+                {% if recommendations %}
+                    {% for rec in recommendations %}
+                        <div class="d-flex align-items-center mb-3 p-2 rounded bg-dark border border-glass place-card">
+                            {% if rec.image_url %}
+                                <img src="{{ rec.image_url }}" class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;" alt="{{ rec.name }}">
+                            {% endif %}
+                            <div class="flex-grow-1 overflow-hidden">
+                                <h6 class="text-white fw-bold mb-1 text-truncate">{{ rec.name }}</h6>
+                                <div class="text-muted small"><i class="bi bi-star-fill text-warning me-1"></i>{{ rec.rating }} | {{ rec.category }}</div>
+                                <a href="{{ url_for('main.place_detail', place_id=rec.id) }}" class="text-warning text-decoration-none small">View Details <i class="bi bi-chevron-right small"></i></a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted small mb-0">No matching recommendations found.</p>
+                {% endif %}
+                <p class="small text-muted mt-3 mb-0 text-center">Engineered using KNN & Cosine Similarity distance vectors.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

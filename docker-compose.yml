@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bharat_tourism_ai
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./instance:/app/instance
+      - ./app/static/visual:/app/app/static/visual
+      - ./data:/app/data
+    environment:
+      - FLASK_ENV=production
+      - SECRET_KEY=bharat_tourism_production_secret_key_98765
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    restart: always

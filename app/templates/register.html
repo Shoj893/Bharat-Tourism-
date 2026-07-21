@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Register - Bharat Tourism AI{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center my-5">
+        <div class="col-md-6">
+            <div class="card glass-panel border-glass p-4">
+                <div class="card-body text-center">
+                    <i class="bi bi-person-plus-fill fs-1 text-info mb-3"></i>
+                    <h3 class="card-title fw-bold mb-4">Create Account</h3>
+                    
+                    <form method="POST" action="{{ url_for('auth.register') }}">
+                        <div class="form-floating mb-3 text-start">
+                            <input type="text" class="form-control" id="username" name="username" placeholder="Username" required>
+                            <label for="username" class="text-secondary">Username</label>
+                        </div>
+                        <div class="form-floating mb-3 text-start">
+                            <input type="email" class="form-control" id="email" name="email" placeholder="Email Address" required>
+                            <label for="email" class="text-secondary">Email Address</label>
+                        </div>
+                        <div class="form-floating mb-3 text-start">
+                            <input type="password" class="form-control" id="password" name="password" placeholder="Password" required>
+                            <label for="password" class="text-secondary">Password</label>
+                        </div>
+                        <div class="form-floating mb-3 text-start">
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" placeholder="Confirm Password" required>
+                            <label for="confirm_password" class="text-secondary">Confirm Password</label>
+                        </div>
+                        <div class="form-floating mb-4 text-start">
+                            <select class="form-select" id="is_admin" name="is_admin">
+                                <option value="false" selected>Regular Tourist</option>
+                                <option value="true">Administrator</option>
+                            </select>
+                            <label for="is_admin" class="text-secondary">Account Role</label>
+                        </div>
+                        <button type="submit" class="btn btn-secondary-gradient w-100 py-3 mb-3">Register</button>
+                    </form>
+                    
+                    <div class="text-center mt-3">
+                        <span class="text-muted">Already have an account? </span>
+                        <a href="{{ url_for('auth.login') }}" class="text-info text-decoration-none fw-bold">Sign In here</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

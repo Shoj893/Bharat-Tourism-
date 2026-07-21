@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bharat-tourism-deployment
+  labels:
+    app: bharat-tourism
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: bharat-tourism
+  template:
+    metadata:
+      labels:
+        app: bharat-tourism
+    spec:
+      containers:
+      - name: bharat-tourism-app
+        image: bharattourism/app:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5000
+        env:
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: bharat-tourism-secrets
+              key: secret-key
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: bharat-tourism-secrets
+              key: openai-api-key
+        resources:
+          limits:
+            cpu: "1"
+            memory: "1Gi"
+          requests:
+            cpu: "500m"
+            memory: "512Mi"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 5000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 5000
+          initialDelaySeconds: 15
+          periodSeconds: 5

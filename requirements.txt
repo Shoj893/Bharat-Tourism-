@@ -1,0 +1,17 @@
+flask
+flask-login
+flask-sqlalchemy
+sqlalchemy
+numpy
+pandas
+scikit-learn
+torch
+langchain
+langchain-community
+langchain-groq
+faiss-cpu
+matplotlib
+seaborn
+python-dotenv
+werkzeug
+gunicorn

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Explore India - Bharat Tourism AI{% endblock %}
+
+{% block content %}
+<!-- Hero Banner -->
+<section class="hero-section text-center text-white py-5 mb-5">
+    <div class="container py-4">
+        <h1 class="display-3 fw-bold mb-3" style="background: linear-gradient(135deg, #f97316 0%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+            Discover Incredible India
+        </h1>
+        <p class="lead text-muted max-w-2xl mx-auto mb-4 fs-4">
+            An intelligent tourism platform powered by Machine Learning, Deep Learning, and Generative AI.
+        </p>
+        <div class="d-flex justify-content-center gap-3">
+            <a href="{{ url_for('main.trip_planner') }}" class="btn btn-primary-gradient px-4 py-3"><i class="bi bi-magic me-2"></i> Plan Trip with AI</a>
+            <a href="{{ url_for('main.chat') }}" class="btn btn-secondary-gradient px-4 py-3"><i class="bi bi-chat-dots me-2"></i> Ask Travel Chatbot</a>
+        </div>
+    </div>
+</section>
+
+<!-- Search and Filter Panel -->
+<div class="container mb-5">
+    <div class="card glass-panel border-glass p-4">
+        <form method="GET" action="{{ url_for('main.index') }}" class="row g-3">
+            <!-- Search Text -->
+            <div class="col-md-4">
+                <label for="q" class="form-label text-muted small fw-bold">Search Attractions</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-glass text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control" id="q" name="q" placeholder="e.g. Taj Mahal, tea gardens..." value="{{ filters.q }}">
+                </div>
+            </div>
+            
+            <!-- State Filter -->
+            <div class="col-md-2">
+                <label for="state" class="form-label text-muted small fw-bold">State</label>
+                <select class="form-select" id="state" name="state">
+                    <option value="">All States</option>
+                    {% for state in states %}
+                    <option value="{{ state.id }}" {% if filters.state|string == state.id|string %}selected{% endif %}>{{ state.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <!-- Category Filter -->
+            <div class="col-md-2">
+                <label for="category" class="form-label text-muted small fw-bold">Category</label>
+                <select class="form-select" id="category" name="category">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Season Filter -->
+            <div class="col-md-2">
+                <label for="season" class="form-label text-muted small fw-bold">Season</label>
+                <select class="form-select" id="season" name="season">
+                    <option value="">All Seasons</option>
+                    <option value="Summer" {% if filters.season == 'Summer' %}selected{% endif %}>Summer</option>
+                    <option value="Winter" {% if filters.season == 'Winter' %}selected{% endif %}>Winter</option>
+                    <option value="Monsoon" {% if filters.season == 'Monsoon' %}selected{% endif %}>Monsoon</option>
+                </select>
+            </div>
+
+            <!-- Budget (Max Entry Fee) -->
+            <div class="col-md-2">
+                <label for="budget" class="form-label text-muted small fw-bold">Max Entry Fee (₹)</label>
+                <input type="number" class="form-control" id="budget" name="budget" placeholder="e.g. 500" value="{{ filters.budget }}">
+            </div>
+
+            <!-- Rating Filter -->
+            <div class="col-md-2">
+                <label for="rating" class="form-label text-muted small fw-bold">Min Rating</label>
+                <select class="form-select" id="rating" name="rating">
+                    <option value="">Any Rating</option>
+                    <option value="4.5" {% if filters.rating == '4.5' %}selected{% endif %}>4.5+ ★</option>
+                    <option value="4.0" {% if filters.rating == '4.0' %}selected{% endif %}>4.0+ ★</option>
+                    <option value="3.5" {% if filters.rating == '3.5' %}selected{% endif %}>3.5+ ★</option>
+                </select>
+            </div>
+            
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary-gradient w-100 py-2"><i class="bi bi-funnel-fill me-1"></i> Filter</button>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <a href="{{ url_for('main.index') }}" class="btn btn-outline-light w-100 py-2 border-glass"><i class="bi bi-arrow-counterclockwise me-1"></i> Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Places Display Grid -->
+<div class="container mb-5">
+    <h3 class="fw-bold mb-4 d-flex align-items-center">
+        <i class="bi bi-geo-alt-fill text-warning me-2"></i>
+        <span>Attractions ({{ places|length }})</span>
+    </h3>
+    
+    {% if places %}
+        <div class="row row-cols-1 row-cols-md-3 g-4">
+            {% for place in places %}
+                <div class="col">
+                    <div class="card h-100 glass-panel border-glass place-card">
+                        {% if place.image_url %}
+                            <img src="{{ place.image_url }}" class="card-img-top" alt="{{ place.name }}">
+                        {% else %}
+                            <div class="bg-secondary text-center py-5" style="height: 200px; border-top-left-radius: 15px; border-top-right-radius: 15px;">
+                                <i class="bi bi-image fs-1 text-muted"></i>
+                            </div>
+                        {% endif %}
+                        <div class="card-body d-flex flex-column text-white">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="card-title fw-bold mb-0">{{ place.name }}</h5>
+                                <span class="badge bg-warning text-dark"><i class="bi bi-star-fill me-1"></i>{{ place.rating }}</span>
+                            </div>
+                            <p class="text-muted small mb-2"><i class="bi bi-map me-1"></i>{{ place.city.name }}, {{ place.city.state.name }}</p>
+                            
+                            <div class="mb-3">
+                                <span class="badge badge-category">{{ place.category }}</span>
+                                <span class="badge badge-season">₹{{ place.entry_fee|int if place.entry_fee > 0 else 'Free' }}</span>
+                            </div>
+                            
+                            <p class="card-text text-muted small flex-grow-1">
+                                {{ place.description[:130] }}...
+                            </p>
+                            
+                            <a href="{{ url_for('main.place_detail', place_id=place.id) }}" class="btn btn-sm btn-secondary-gradient w-100 py-2 mt-3">
+                                View Details <i class="bi bi-arrow-right-short ms-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="text-center py-5 glass-panel border-glass text-muted rounded-4">
+            <i class="bi bi-info-circle fs-1 mb-3 text-warning"></i>
+            <h4>No attractions found matching your search filters.</h4>
+            <p>Try clearing some filters or search for another term.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
