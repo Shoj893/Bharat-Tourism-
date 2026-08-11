@@ -15,7 +15,17 @@
     <!-- Header Section -->
     <div class="row align-items-center mb-5">
         <div class="col-md-7">
-            <span class="badge badge-category mb-2 px-3 py-2 fs-6">{{ place.category }}</span>
+            {% if place.category == 'Religious Site' %}
+                <span class="badge mb-2 px-3 py-2 fs-6 text-white" style="background-color: #8B1E1E;">Religious Site</span>
+            {% elif place.category == 'Monument' %}
+                <span class="badge mb-2 px-3 py-2 fs-6 text-white" style="background-color: #8C5A2B;">Monument</span>
+            {% elif place.category == 'Heritage / UNESCO Site' %}
+                <span class="badge mb-2 px-3 py-2 fs-6 text-white" style="background-color: #5A3E2B;">Heritage / UNESCO Site</span>
+            {% elif place.category == 'Natural / Other' %}
+                <span class="badge mb-2 px-3 py-2 fs-6 text-white" style="background-color: #1B4B43;">Natural / Other</span>
+            {% else %}
+                <span class="badge bg-secondary mb-2 px-3 py-2 fs-6">{{ place.category }}</span>
+            {% endif %}
             <h1 class="display-4 fw-bold text-white mb-2">{{ place.name }}</h1>
             <p class="lead text-muted"><i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ place.city.name }}, {{ place.city.state.name }}</p>
             <div class="d-flex align-items-center gap-3 mt-3">
@@ -25,7 +35,7 @@
         </div>
         <div class="col-md-5 mt-4 mt-md-0">
             {% if place.image_url %}
-                <img src="{{ place.image_url }}" class="img-fluid rounded-4 shadow-lg border border-glass w-100" style="max-height: 280px; object-fit: cover;" alt="{{ place.name }}">
+                <img src="{{ place.image_url.split(',')[0] }}" class="img-fluid rounded-4 shadow-lg border border-glass w-100" style="max-height: 280px; object-fit: cover;" alt="{{ place.name }}" loading="lazy">
             {% endif %}
         </div>
     </div>
@@ -213,7 +223,7 @@
                     {% for rec in recommendations %}
                         <div class="d-flex align-items-center mb-3 p-2 rounded bg-dark border border-glass place-card">
                             {% if rec.image_url %}
-                                <img src="{{ rec.image_url }}" class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;" alt="{{ rec.name }}">
+                                <img src="{{ rec.image_url.split(',')[0] }}" class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;" alt="{{ rec.name }}" loading="lazy">
                             {% endif %}
                             <div class="flex-grow-1 overflow-hidden">
                                 <h6 class="text-white fw-bold mb-1 text-truncate">{{ rec.name }}</h6>

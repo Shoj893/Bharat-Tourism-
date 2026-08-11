@@ -16,10 +16,22 @@ except ImportError:
 def _get_groq_llm(temperature=0.3):
     """Return a ChatGroq instance if GROQ_API_KEY is set, else None."""
     api_key = os.environ.get("GROQ_API_KEY", "")
-    model   = os.environ.get("GROQ_MODEL", "llama3-8b-8192")
+    model   = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
     if api_key and _GROQ_AVAILABLE:
         return ChatGroq(api_key=api_key, model_name=model, temperature=temperature)
     return None
+
+
+def parse_json_safely(text):
+    text = text.strip()
+    if text.startswith("```json"):
+        text = text[7:]
+    elif text.startswith("```"):
+        text = text[3:]
+    if text.endswith("```"):
+        text = text[:-3]
+    text = text.strip()
+    return json.loads(text)
 
 
 # ---------------------------------------------------------------------------
@@ -31,10 +43,33 @@ class DestinationResearchAgent:
     def run(self, city, interests, api_key=None):
         log = f"Searching for places in {city} matching interests: {interests}..."
 
-        # Local DB lookup
-        places_in_db = TouristPlace.query.join(City).filter(
-            City.name.ilike(f"%{city}%")
-        ).all()
+        # Local DB lookup with robust city matching
+        all_cities = City.query.all()
+        matched_city = None
+        
+        # 1. Try exact match first
+        for c in all_cities:
+            if c.name.lower() == city.strip().lower():
+                matched_city = c
+                break
+                
+        # 2. Substring match fallback (e.g. "New Delhi" matches "Delhi", or "Goa" matches "North Goa")
+        # Prioritize matching cities that actually have tourist places
+        if not matched_city or not TouristPlace.query.filter_by(city_id=matched_city.id).first():
+            potential_cities = []
+            for c in all_cities:
+                c_name_lower = c.name.lower()
+                city_lower = city.strip().lower()
+                if c_name_lower in city_lower or city_lower in c_name_lower:
+                    potential_cities.append(c)
+            if potential_cities:
+                potential_cities.sort(key=lambda x: TouristPlace.query.filter_by(city_id=x.id).count(), reverse=True)
+                matched_city = potential_cities[0]
+
+        if matched_city:
+            places_in_db = TouristPlace.query.filter_by(city_id=matched_city.id).all()
+        else:
+            places_in_db = []
 
         matched = [
             p for p in places_in_db
@@ -66,7 +101,8 @@ class DestinationResearchAgent:
                     "You are a Destination Research Agent.\n"
                     "Given the city '{city}' and interests '{interests}', review these local tourist places: {places_json}.\n"
                     "Synthesize a research report highlighting the best tourist spots, "
-                    "their category appeal, and rating. Keep it concise (under 200 words)."
+                    "their category appeal, and rating. Keep it concise (under 200 words).\n"
+                    "Format your response in clean HTML (using <p>, <strong>, <ul>, and <li> tags). Do not use markdown syntax. Do not wrap the response in markdown blocks like ```html."
                 )
                 chain = prompt | llm
                 res = chain.invoke(
@@ -76,16 +112,18 @@ class DestinationResearchAgent:
             except Exception as e:
                 log += f" (Groq Error: {e})"
 
-        # Fallback text
-        report = f"Research report for {city}:\n"
+        # Fallback text in clean HTML
+        report = f"<p>Research report for <strong>{city}</strong>:</p>"
         if matched:
+            report += "<ul>"
             for p in matched:
                 report += (
-                    f"- **{p.name}** ({p.category}, Rating: {p.rating}): "
-                    f"Timings: {p.timings}.\n"
+                    f"<li><strong>{p.name}</strong> ({p.category}, Rating: {p.rating}) - "
+                    f"Timings: {p.timings}. {p.description[:120]}...</li>"
                 )
+            report += "</ul>"
         else:
-            report += "No major attractions matching preferences found in database."
+            report += "<p>No major attractions matching preferences found in database.</p>"
         return report, matched, log
 
 
@@ -154,7 +192,7 @@ class BudgetPlanningAgent:
 class ItineraryGenerationAgent:
     """Sequences selected attractions day-by-day in an optimal order."""
 
-    def run(self, days, researched_places, budget_report, api_key=None):
+    def run(self, city, days, researched_places, budget_report, api_key=None):
         log = f"Structuring a day-wise schedule for {days} days..."
 
         days_int    = int(days)
@@ -198,15 +236,39 @@ class ItineraryGenerationAgent:
             try:
                 prompt = PromptTemplate.from_template(
                     "You are an Itinerary Generation Agent.\n"
-                    "Sequence these attractions into a {days}-day hourly schedule: {places}.\n"
-                    "Provide a day-wise itinerary from 09:00 AM to 08:00 PM, scheduling meals "
-                    "and transport. Return a detailed, neat text plan."
+                    "Create a day-by-day hourly travel schedule for a {days}-day trip to {city}.\n"
+                    "Database attractions available: {places}.\n"
+                    "Instructions:\n"
+                    "1. Distribute the database attractions across the days. Ensure you include them in the itinerary.\n"
+                    "2. If there are not enough database attractions to cover all {days} days, use your knowledge of {city} to suggest other highly realistic, popular sightseeing places, local culinary experiences, and activities to complete the remaining days.\n"
+                    "3. Format your response strictly as a JSON array of objects. Do not write any conversational text or markdown explanation. Output ONLY the raw JSON.\n"
+                    "Each object in the array must have the following structure:\n"
+                    "  - 'day': integer representing the day number (starting from 1)\n"
+                    "  - 'theme': a brief catchy description of the day's theme (e.g., 'Heritage & History Tour')\n"
+                    "  - 'activities': list of objects, each containing:\n"
+                    "      * 'time': a string for the activity time (e.g., '09:00 AM', '01:00 PM', '04:00 PM', '07:30 PM')\n"
+                    "      * 'activity': description of the activity (e.g., 'Visit Red Fort - Explore the Mughal-era red sandstone fortress...')"
                 )
                 chain = prompt | llm
                 res = chain.invoke(
-                    {"days": days, "places": ", ".join([p.name for p in researched_places])}
+                    {"days": days, "city": city, "places": ", ".join([p.name for p in researched_places])}
                 )
-                return res.content, itinerary_days, log + " (Groq LLM Sequenced)"
+                
+                try:
+                    parsed_days = parse_json_safely(res.content)
+                    if isinstance(parsed_days, list) and len(parsed_days) > 0:
+                        valid = True
+                        for d in parsed_days:
+                            if "day" not in d or "theme" not in d or "activities" not in d:
+                                valid = False
+                                break
+                        if valid:
+                            itinerary_days = parsed_days
+                            log += " (Groq LLM Sequenced)"
+                except Exception as parse_error:
+                    log += f" (Groq JSON Parse Error: {parse_error})"
+                
+                return res.content, itinerary_days, log
             except Exception as e:
                 log += f" (Groq Error: {e})"
 
@@ -240,19 +302,21 @@ class TravelAdviceAgent:
             try:
                 prompt = PromptTemplate.from_template(
                     "You are a Travel Advice Agent.\n"
-                    "Provide specific travel tips, safety rules, weather preparation, and local customs "
-                    "for tourists visiting {city}.\n"
-                    "Make it structured and highly practical for solo, family, and international tourists. "
-                    "Keep under 250 words."
+                    "Provide 5 to 7 specific, highly practical travel tips and guidelines for tourists visiting {city}.\n"
+                    "Include advice on dress codes, safety rules, local transport, customs, and dining.\n"
+                    "Format your response as a flat list, with exactly one tip per line. Do not include markdown bullets (- or *), bold titles, numbers, or section headers."
                 )
                 chain = prompt | llm
                 res = chain.invoke({"city": city})
-                tips_list = [
-                    line.strip().lstrip("- ").strip()
-                    for line in res.content.split("\n")
-                    if line.strip()
-                ]
-                return res.content, tips_list, log + " (Groq LLM Advised)"
+                
+                tips_list = []
+                for line in res.content.split("\n"):
+                    line = line.strip().lstrip("-*• ").strip()
+                    if line and not line.startswith("#") and not line.endswith(":"):
+                        tips_list.append(line)
+                
+                if tips_list:
+                    return res.content, tips_list, log + " (Groq LLM Advised)"
             except Exception as e:
                 log += f" (Groq Error: {e})"
 
@@ -279,7 +343,7 @@ def generate_trip_itinerary(city, budget, days, interests, group_type):
     agent_logs.append({"agent": "Budget Planning Agent", "status": "Success", "log": log2})
 
     itinerary_agent = ItineraryGenerationAgent()
-    itinerary_report, days_schedule, log3 = itinerary_agent.run(days, matched_places, budget_report)
+    itinerary_report, days_schedule, log3 = itinerary_agent.run(city, days, matched_places, budget_report)
     agent_logs.append({"agent": "Itinerary Generation Agent", "status": "Success", "log": log3})
 
     advice_agent = TravelAdviceAgent()

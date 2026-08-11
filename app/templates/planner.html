@@ -117,8 +117,8 @@
                     <!-- Destination Research Summary -->
                     <div class="mb-4">
                         <h4 class="text-white fw-bold mb-3"><i class="bi bi-file-earmark-text text-warning me-2"></i>Destination Highlights</h4>
-                        <div class="p-3 rounded-3 bg-dark border border-glass text-muted small lh-lg">
-                            {{ itinerary.research|safe|replace('\n', '<br>') }}
+                        <div class="p-4 rounded-4 bg-dark border border-glass text-light fs-6 lh-relaxed">
+                            {{ itinerary.research|safe }}
                         </div>
                     </div>
 
@@ -148,20 +148,23 @@
                         
                         <div class="accordion border-glass" id="itineraryAccordion">
                             {% for d in itinerary.days %}
-                            <div class="accordion-item bg-dark border border-glass mb-2 rounded-3 overflow-hidden">
+                            <div class="accordion-item bg-dark border border-glass mb-3 rounded-4 overflow-hidden shadow-sm">
                                 <h2 class="accordion-header">
-                                    <button class="accordion-button bg-transparent text-white fw-bold {% if not loop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#day-collapse-{{ d.day }}">
-                                        <span class="text-warning me-2">Day {{ d.day }}</span> - {{ d.theme }}
+                                    <button class="accordion-button bg-transparent text-white fw-bold fs-5 py-3 px-4 {% if not loop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#day-collapse-{{ d.day }}">
+                                        <span class="text-warning me-2">Day {{ d.day }}</span> <span class="text-white-50 mx-2">|</span> {{ d.theme }}
                                     </button>
                                 </h2>
                                 <div id="day-collapse-{{ d.day }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" data-bs-parent="#itineraryAccordion">
-                                    <div class="accordion-body text-muted">
-                                        <div class="timeline ps-3 border-start border-glass ms-2">
+                                    <div class="accordion-body border-top border-glass text-light p-4">
+                                        <div class="timeline ps-4 border-start border-warning-subtle ms-3 position-relative">
                                             {% for act in d.activities %}
-                                            <div class="mb-3 position-relative">
-                                                <div class="position-absolute bg-warning rounded-circle" style="width: 10px; height: 10px; left: -21px; top: 7px;"></div>
-                                                <div class="text-white small fw-bold">{{ act.time }}</div>
-                                                <div class="small">{{ act.activity }}</div>
+                                            <div class="mb-4 position-relative">
+                                                <!-- Custom glowing dot on the timeline -->
+                                                <div class="position-absolute bg-warning rounded-circle border border-dark" style="width: 12px; height: 12px; left: -31px; top: 6px; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);"></div>
+                                                <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
+                                                    <span class="badge bg-warning-subtle text-warning font-monospace py-1.5 px-2.5 fs-7 border border-warning-subtle" style="background-color: rgba(245, 158, 11, 0.15) !important;">{{ act.time }}</span>
+                                                </div>
+                                                <div class="text-white fs-6 fw-medium mt-1 leading-relaxed">{{ act.activity }}</div>
                                             </div>
                                             {% endfor %}
                                         </div>
@@ -175,10 +178,13 @@
                     <!-- Travel Advisor Advice -->
                     <div class="mb-0">
                         <h4 class="text-white fw-bold mb-3"><i class="bi bi-shield-check text-success me-2"></i>Travel Tips & Guidelines</h4>
-                        <div class="p-3 rounded-3 bg-dark border border-glass text-muted">
-                            <ul class="mb-0 ps-3 lh-lg small">
+                        <div class="p-4 rounded-4 bg-dark border border-glass text-light">
+                            <ul class="list-unstyled mb-0 lh-relaxed">
                                 {% for tip in itinerary.advice %}
-                                    <li class="mb-2"><strong class="text-white">Tip:</strong> {{ tip }}</li>
+                                    <li class="d-flex align-items-start mb-3">
+                                        <i class="bi bi-patch-check-fill text-success me-3 fs-5"></i>
+                                        <span class="fs-6 text-white-50">{{ tip }}</span>
+                                    </li>
                                 {% endfor %}
                             </ul>
                         </div>

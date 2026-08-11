@@ -8,17 +8,15 @@ class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'bharat_tourism_secret_key_12345')
     
     # Database Configuration
-    DATABASE_DIR = BASE_DIR / 'instance'
-    DATABASE_DIR.mkdir(exist_ok=True)
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         'DATABASE_URL', 
-        f'sqlite:///{DATABASE_DIR / "bharat_tourism.db"}'
+        'sqlite:///bharat_tourism.db'
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Groq API configuration
     GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
-    GROQ_MODEL = os.environ.get('GROQ_MODEL', 'llama3-8b-8192')
+    GROQ_MODEL = os.environ.get('GROQ_MODEL', 'llama-3.3-70b-versatile')
     
     # Data storage configurations
     DATA_DIR = BASE_DIR / 'data'
